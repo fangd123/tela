@@ -116,7 +116,6 @@ void euler(const float* denoised, float* x, std::size_t floats, float sigma, flo
   CUDA_CHECK(cudaGetLastError());
 }
 
-// ComfyUI k_diffusion `res_multistep` (eta=0, cfg_pp=False) in sigma space.
 void res_multistep(const float* denoised, const float* prev_denoised, float* x, std::size_t floats, float sigma,
                    float sigma_next, float sigma_prev, cudaStream_t stream) {
   if (prev_denoised == nullptr || sigma <= 0.f || sigma_next <= 0.f || sigma_prev <= 0.f) {
