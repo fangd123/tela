@@ -115,6 +115,8 @@ RenderCli parse_args(const std::vector<std::string>& args) {
       const std::string val = cur.need(key, eq);
       cli.canvas = (val == "off" || val == "none") ? fs::path{} : fs::path(val);
       cli.options.push_back("canvas=" + val);
+    } else if (key == "audio-window") {
+      push_engine_opt(cli.options, key, cur.need(key, eq));
     } else if (key == "mask" || key == "denoise" || key == "diff-diffusion" || key == "diff_diffusion") {
       push_engine_opt(cli.options, key, cur.need(key, eq));
     } else if (key == "facefix") {

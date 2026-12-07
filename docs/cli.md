@@ -600,6 +600,7 @@ curl -s -X POST http://127.0.0.1:8765/free
 | `--cuda-graph <mode>` | `off` | Opt-in static-shape DiT CUDA Graph capture: `off`, `on`, or `auto` (`<= 16,384` tokens); bit-exact with eager mode |
 | `--lora <spec>` | preset default | Repeatable `file[:strength[:fold\|branch\|ref]]`; supports Diffusers `.lora_A/.lora_B`, Civitai Kohya `lora_unet_*.lora_down/.lora_up`, and `pi-H3` adapters in Video VAE mode (auto-folds DiT overrides without DWD); passing `--lora <file>` automatically replaces preset defaults — pass `--lora none` only to run with zero LoRAs |
 | `--audio <mode\|path>` | `forced` with guide, else `generate` | `forced`, `generate`, `none`, or path to external audio file |
+| `--audio-window <start_ms>-<end_ms>` | off (full-track lock) | With `--audio <path>`, force only `[start_ms, end_ms)` from the input track and let the model generate the rest; outside the window the audio is re-synthesized, inside it is sample-exact (32 kHz stereo input). Ignored unless `--audio <path>` is used. |
 | `--spark <on\|off>` | `on` via the default preset when neither `--preset` nor `--checkpoint` is given, else `off`; `min_rows = 12288` | Toggle Spark-H3 block-sparse attention; tune with `--spark-topk`, `--spark-warmup`, `--spark-min-rows` |
 | `--ref-tokens <spec>` | `full` | `full`, `codec[:drop]`, or `pcrg[:drop[:sigma]]` reference-token pruning |
 | `--ref-mask <path>` | off | Optional foreground keep-mask video or image for reference pruning |

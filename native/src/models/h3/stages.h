@@ -135,6 +135,9 @@ struct PackSettings {
   float denoise = 1.f;
   DiffDiffusion diff_diffusion = DiffDiffusion::auto_;
   bool is_facefix = false;
+  // [start_ms, end_ms) forced from the input track; -1 means full-track lock.
+  int audio_lock_start_ms = -1;
+  int audio_lock_end_ms = -1;
 };
 
 struct AudioGeometry {
@@ -284,10 +287,11 @@ class Codecs {
   std::size_t encode_scratch_bytes(const Geometry& geometry, bool need_prompt, bool need_sheet, bool need_guide,
                                    bool need_sound, bool need_keyframes = false) const;
   [[nodiscard]] PrefetchGuard prefetch(std::span<const Stage> stages, int threads = 4) const;
-  std::size_t decode_scratch_bytes(int t, int h, int w, int audio_t = 0, AudioMode audio_mode = AudioMode::forced) const;
+  std::size_t decode_scratch_bytes(int t, int h, int w, int audio_t = 0, AudioMode audio_mode = AudioMode::forced,
+                                   int lock_start_ms = -1, int lock_end_ms = -1) const;
   Decoded decode(const model::Result& result, const model::Request& request, const h3_inputs& inputs,
                  const Geometry& geometry, Arena& arena, cudaStream_t stream,
-                 AudioMode audio_mode = AudioMode::forced) const;
+                 AudioMode audio_mode = AudioMode::forced, int lock_start_ms = -1, int lock_end_ms = -1) const;
 
  private:
   friend class PrefetchGuard;

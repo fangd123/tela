@@ -360,6 +360,10 @@ int main() {
     require(set.attention.variant == plan::Variant::spark && set.attention.topk == 0.1f && set.attention.tau == 2.f &&
                 set.attention.warmup == 0.5f && set.attention.min_rows == 100 && set.attention.reuse_blocks == 30,
             "reuse-blocks=30 and the spark keys land in plan::Settings");
+    const model::Options win = parse({"audio-window=1200-3400"});
+    require(win.pack.audio_lock_start_ms == 1200 && win.pack.audio_lock_end_ms == 3400, "audio-window parses");
+    expect_rejected("audio-window=300", "audio-window");
+    expect_rejected("audio-window=300-300", "audio-window");
     const model::Options dashed = parse({"guide-megapixels=0.23", "sheet-megapixels=0.92"});
     require(dashed.pack.guide_megapixels == 0.23 && dashed.pack.sheet_megapixels == 0.92, "dashed ref megapixels keys");
 

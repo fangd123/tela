@@ -251,6 +251,14 @@ bool apply_h3_only_option(Options& options, std::string_view key, std::string_vi
     };
     options.pack.audio_mode = named(key, value, k_audio, ascii_lower(value));
     options.has_explicit_audio_mode = true;
+  } else if (key == "audio-window") {
+    const std::vector<std::string_view> parts = split(value, '-');
+    if (parts.size() != 2) fail(key, value, "wanted START_MS-END_MS");
+    const int start = parse_nonneg_int(key, parts[0]);
+    const int end = parse_nonneg_int(key, parts[1]);
+    if (end <= start) fail(key, value, "wanted 0 <= START_MS < END_MS");
+    options.pack.audio_lock_start_ms = start;
+    options.pack.audio_lock_end_ms = end;
   } else if (key == "knots") {
     options.pack.knots = parse_knots(key, value);
     options.steps = 0, state.has_knots = true, options.has_explicit_knots = true;

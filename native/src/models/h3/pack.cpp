@@ -541,6 +541,10 @@ void init_request_noise(model::Request& r, const Encoded& e, const Geometry& g, 
   const std::size_t audio_floats = std::size_t(audio_in) * audio_streams * r.audio_t;
   r.shift_video = settings.shift_video, r.shift_audio = settings.shift_audio;
   r.audio_scale = settings.shift_video / settings.shift_audio;
+  const bool audio_window =
+      settings.audio_lock_start_ms >= 0 && settings.audio_lock_end_ms > settings.audio_lock_start_ms;
+  if (audio_window && eff_audio != AudioMode::forced)
+    throw std::runtime_error("pack: --audio-window needs --audio <path> (forced audio)");
 
   r.noise_video = normal(video_floats, seed, noise_video_stream);
   if (!e.canvas.empty()) {
@@ -554,7 +558,17 @@ void init_request_noise(model::Request& r, const Encoded& e, const Geometry& g, 
     if (eff_audio == AudioMode::forced) {
       r.clean_audio = e.sound.target.latent;
       for (float& value : r.clean_audio) value *= r.audio_scale;
-      r.mask_audio.assign(audio_floats, 0.f);
+      if (audio_window) {
+        r.mask_audio.assign(audio_floats, 1.f);
+        const int lanes = int(audio_floats) / std::max(1, r.audio_t);
+        const double ms_per_step = 1000.0 * g.frames / 24.0 / std::max(1, r.audio_t);
+        const int s0 = std::clamp(int(std::llround(settings.audio_lock_start_ms / ms_per_step)), 0, r.audio_t);
+        const int s1 = std::clamp(int(std::llround(settings.audio_lock_end_ms / ms_per_step)), 0, r.audio_t);
+        for (int c = 0; c < lanes; ++c)
+          std::fill_n(r.mask_audio.begin() + std::size_t(c) * r.audio_t + s0, std::max(0, s1 - s0), 0.f);
+      } else {
+        r.mask_audio.assign(audio_floats, 0.f);
+      }
     } else {
       r.clean_audio.assign(audio_floats, 0.f);
       r.mask_audio.clear();

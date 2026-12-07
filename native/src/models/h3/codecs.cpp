@@ -977,19 +977,23 @@ Codecs::PrefetchGuard Codecs::prefetch(std::span<const Stage> stages, int thread
   return PrefetchGuard(this);
 }
 
-std::size_t Codecs::decode_scratch_bytes(int t, int h, int w, int audio_t, AudioMode audio_mode) const {
+std::size_t Codecs::decode_scratch_bytes(int t, int h, int w, int audio_t, AudioMode audio_mode,
+                                         int lock_start_ms, int lock_end_ms) const {
   impl_->release_text_scratch();
   impl_->release_transient_video_enc();
   std::size_t need = impl_->use_image_vae(t)
                          ? vae::ImageDecoder::scratch_bytes(impl_->paths.image_vae, h, w, impl_->vram_budget)
                          : vae::Decoder::scratch_bytes(t, h, w, impl_->paths.vae_decode_precision, impl_->vram_budget);
-  if (audio_mode == AudioMode::generate && audio_t > 0)
+  const bool partial_lock =
+      audio_mode == AudioMode::forced && lock_start_ms >= 0 && lock_end_ms > lock_start_ms;
+  if ((audio_mode == AudioMode::generate || partial_lock) && audio_t > 0)
     need = std::max(need, audio_vae::decode_scratch_bytes(audio_t));
   return need;
 }
 
 Decoded Codecs::decode(const model::Result& result, const model::Request& request, const h3_inputs& in,
-                       const Geometry& g, Arena& arena, cudaStream_t stream, AudioMode audio_mode) const {
+                       const Geometry& g, Arena& arena, cudaStream_t stream, AudioMode audio_mode,
+                       int lock_start_ms, int lock_end_ms) const {
   impl_->release_text_scratch();
   impl_->release_transient_video_enc();
   Decoded out;
@@ -1025,7 +1029,9 @@ Decoded Codecs::decode(const model::Result& result, const model::Request& reques
                                 arena.at(0), arena.capacity(), stream);
   }
   if (audio_mode == AudioMode::none || request.audio_t <= 0) return out;
-  if (audio_mode == AudioMode::generate) {
+  const bool partial_lock =
+      audio_mode == AudioMode::forced && lock_start_ms >= 0 && lock_end_ms > lock_start_ms;
+  if (audio_mode == AudioMode::generate || partial_lock) {
     audio_vae::DecoderHostModel& dec = impl_->ensure_audio_dec();
     std::vector<float> z = result.audio;
     if (request.audio_scale != 1.f && request.audio_scale != 0.f) {
@@ -1037,6 +1043,30 @@ Decoded Codecs::decode(const model::Result& result, const model::Request& reques
     out.audio_rate = audio_vae::k_sample_rate;
     const std::size_t target_samples = std::size_t(std::nearbyint(out.frame_count / 24.0 * audio_vae::k_sample_rate));
     if (out.audio.size() > target_samples * 2) out.audio.resize(target_samples * 2);
+    if (partial_lock) {
+      const AudioRef lock_src = forced_audio_source(in);
+      if (!lock_src.pcm || g.forced_audio().cut <= 0)
+        throw std::runtime_error("decode: partial audio lock needs --audio <path>");
+      if (lock_src.rate != out.audio_rate)
+        throw std::runtime_error("decode: partial audio lock needs " + std::to_string(out.audio_rate) +
+                                 " Hz input, got " + std::to_string(lock_src.rate));
+      const std::size_t frames = out.audio.size() / 2;
+      const std::size_t first = std::min<std::size_t>(
+          frames, std::size_t(std::max(0.0, std::nearbyint(lock_start_ms / 1000.0 * out.audio_rate))));
+      const std::size_t last = std::min<std::size_t>(
+          frames, std::size_t(std::max(0.0, std::nearbyint(lock_end_ms / 1000.0 * out.audio_rate))));
+      const std::size_t src_frames = std::size_t(g.forced_audio().cut);
+      for (std::size_t i = first; i < last && i < src_frames; ++i) {
+        if (lock_src.channels == 2) {
+          out.audio[2 * i] = lock_src.pcm[2 * i];
+          out.audio[2 * i + 1] = lock_src.pcm[2 * i + 1];
+        } else if (lock_src.channels == 1) {
+          out.audio[2 * i] = out.audio[2 * i + 1] = lock_src.pcm[i];
+        } else {
+          throw std::runtime_error("decode: unsupported audio channel count " + std::to_string(lock_src.channels));
+        }
+      }
+    }
     return out;
   }
   const AudioRef src = forced_audio_source(in);
