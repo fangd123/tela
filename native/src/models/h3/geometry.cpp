@@ -160,8 +160,8 @@ Geometry geometry(const h3_inputs& in, const PackSettings& settings, const Keyfr
     refuse("remake guide has " + std::to_string(guides[0].frames) + " frames, " + std::to_string(g.frames) + " needed");
   if ((has_first || has_last) && g.frames < 5)
     refuse("first_frame and last_frame require video generation (--frames >= 5)");
-  if ((has_first || has_last) && (!guides.empty() || !pics.empty() || !settings.pins.empty()))
-    refuse("first_frame and last_frame cannot be combined with ref images, guide video, or --pins");
+  if ((has_first || has_last) && !settings.pins.empty())
+    refuse("first_frame and last_frame cannot be combined with --pins");
   if (!settings.pins.empty()) {
     if (g.frames < 5) refuse("--pins requires video generation (--frames >= 5)");
     if (settings.pins.size() != pics.size())

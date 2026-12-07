@@ -105,9 +105,12 @@ int main() {
 
       h3_inputs mixed = kf_in;
       mixed.sheet = dummy, mixed.sheet_width = 512, mixed.sheet_height = 512;
-      check::require(check::error_of([&] { (void)engine::geometry(mixed, s, &kf_first); }).find("cannot be combined") != std::string::npos,
-                     "keyframes reject mixing with ref sheet");
-      std::printf("fl2va geometry: canvas inference, alignment, and mixing guards ok\n");
+      const engine::Geometry g_mix = engine::geometry(mixed, s, &kf_first);
+      check::require(g_mix.has_first_frame && g_mix.sheets.size() == 1, "first_frame combines with a ref sheet");
+      engine::PackSettings pinned = s;
+      pinned.pins = {0};
+      check::require(check::error_of([&] { (void)engine::geometry(mixed, pinned, &kf_first); }).find("--pins") != std::string::npos,
+                     "keyframes reject --pins");
 
       engine::PackSettings rs;
       rs.is_remake = true;

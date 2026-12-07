@@ -336,9 +336,8 @@ void run_clips(const RenderCli& cli) {
   for (const SheetRef& s : cli.sheets) if (!fs::exists(s.path)) throw std::runtime_error("no such reference image " + s.path.string());
   if (!cli.first_frame.empty() && !fs::exists(cli.first_frame)) throw std::runtime_error("no such first frame " + cli.first_frame.string());
   if (!cli.last_frame.empty() && !fs::exists(cli.last_frame)) throw std::runtime_error("no such last frame " + cli.last_frame.string());
-  if ((!cli.first_frame.empty() || !cli.last_frame.empty()) &&
-      (!cli.sheets.empty() || !cli.guides.empty() || !cli.batch_guides.empty()))
-    throw std::runtime_error("--first-frame/--last-frame cannot be combined with --ref images or video");
+  if ((!cli.first_frame.empty() || !cli.last_frame.empty()) && !cli.batch_guides.empty())
+    throw std::runtime_error("--first-frame/--last-frame cannot be combined with --guides (batch mode)");
   if (!cli.canvas.empty() && !fs::exists(cli.canvas)) throw std::runtime_error("no such canvas " + cli.canvas.string());
   if (!cli.audio.empty() && !fs::exists(cli.audio)) throw std::runtime_error("no such audio " + cli.audio.string());
   const bool is_batch = !cli.batch_guides.empty();

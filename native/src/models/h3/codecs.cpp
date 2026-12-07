@@ -562,12 +562,13 @@ Prompt Codecs::encode_prompt(const h3_inputs& in, const Geometry& g, Arena& aren
     const int qh = g.sheets[i].vision_height > 0 ? g.sheets[i].vision_height : g.sheets[i].height;
     fitted.push_back({qw, qh, vae::fit_sheet(pics[i].rgb, pics[i].width, pics[i].height, qw, qh)});
   }
-  if (g.has_first_frame) {
+  const bool keyframe_in_prompt = pics.empty() && !g.has_guides();
+  if (g.has_first_frame && keyframe_in_prompt) {
     if (!keyframes || !keyframes->first.rgb) throw std::runtime_error("encode_prompt: first_frame pixels missing");
     fitted.push_back({g.width, g.height,
                       vae::fit_sheet(keyframes->first.rgb, keyframes->first.width, keyframes->first.height, g.width, g.height)});
   }
-  if (g.has_last_frame) {
+  if (g.has_last_frame && keyframe_in_prompt) {
     if (!keyframes || !keyframes->last.rgb) throw std::runtime_error("encode_prompt: last_frame pixels missing");
     fitted.push_back({g.width, g.height,
                       vae::fit_cover(keyframes->last.rgb, keyframes->last.width, keyframes->last.height, g.width, g.height)});
